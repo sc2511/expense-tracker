@@ -1,5 +1,6 @@
 import os
 import datetime
+import sqlite3
 
 
 def add_record():
@@ -60,16 +61,31 @@ def find_by_daysummary():
     print(f"本月合计 {total:.2f} 元")
 
 def find_max():
-    records = load_records()
-    if not records:
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT date, amount, category, note
+        FROM records
+        ORDER BY amount DESC
+        LIMIT 1
+    """)
+    row = cur.fetchone()
+    conn.close()
+    if row is None:
         print("还没有记录")
         return
-    best = records[0]
-    for parts in records:
-        if float(parts[1]) > float(best[1]):
-            best = parts
     print("最贵的一笔：")
-    print_row(best)
+    print_row(row)
+    # records = load_records()
+    # if not records:
+    #     print("还没有记录")
+    #     return
+    # best = records[0]
+    # for parts in records:
+    #     if float(parts[1]) > float(best[1]):
+    #         best = parts
+    # print("最贵的一笔：")
+    # print_row(best)
 
 
 def print_row(parts):
@@ -78,30 +94,51 @@ def print_row(parts):
 
 
 def show_records():
-    records = load_records()
-    if not records:
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("SELECT date, amount, category, note FROM records ORDER BY id")
+    rows = cur.fetchall()
+    conn.close()
+    if not rows:
         print("还没有记录")
         return
-    for parts in records:
+    for parts in rows:
         print_row(parts)
 
 
 def show_summary():
-    records = load_records()
-    if not records:
-        print("还没有记录")
-        return
-    summary = {}
-    for parts in records:
-        category = parts[2]
-        cost = float(parts[1])
-        summary[category] = summary.get(category, 0) + cost
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("""
+    SELECT category, SUM(amount) AS total
+    FROM records
+    GROUP BY category
+    ORDER BY total DESC
+""")
     total = 0
-    ranked = sorted(summary.items(), key=lambda kv: kv[1], reverse=True)
-    for category, money in ranked:
-        print(f"{category}  共 {money:.2f} 元")
-        total += money
+    for row in cur.fetchall():
+        print(f"{row[0]}  共 {row[1]:.2f} 元")
+        total += row[1]
+    conn.close()
     print(f"合计 {total:.2f} 元")
+    # if not records:
+    #     print("还没有记录")
+    #     return
+    # records = load_records()
+    # if not records:
+    #     print("还没有记录")
+    #     return
+    # summary = {}
+    # for parts in records:
+    #     category = parts[2]
+    #     cost = float(parts[1])
+    #     summary[category] = summary.get(category, 0) + cost
+    # total = 0
+    # ranked = sorted(summary.items(), key=lambda kv: kv[1], reverse=True)
+    # for category, money in ranked:
+    #     print(f"{category}  共 {money:.2f} 元")
+    #     total += money
+    # print(f"合计 {total:.2f} 元")
 
 
 def find_by_category():

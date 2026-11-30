@@ -3,13 +3,13 @@ import sqlite3
 conn = sqlite3.connect("records.db")
 cur = conn.cursor()
 cur.execute("""
-    SELECT category, SUM(amount) AS total
-    FROM records
-    WHERE date LIKE '2026-11%'
-    GROUP BY category
-    ORDER BY total DESC
+     SELECT date, amount, category, note
+     FROM records
+     ORDER BY amount DESC
+     LIMIT 1
 """)
-for row in cur.fetchall():
+for row in cur:
     print(row)
+
 
 conn.close()
