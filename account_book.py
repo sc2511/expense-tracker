@@ -17,8 +17,13 @@ def add_record():
             break
         print("分类只能是 吃饭 / 交通 / 购物")
     note = input("备注：")
-    with open("records.txt", "a", encoding="utf-8") as f:
-        f.write(f"{date_str},{cost},{category},{note}\n")
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("INSERT INTO records (date, amount, category, note) VALUES (?, ?, ?, ?)",
+                (date_str, cost, category, note)
+                )
+    conn.commit()
+    conn.close()
     print("已记录")
 
 
@@ -76,16 +81,6 @@ def find_max():
         return
     print("最贵的一笔：")
     print_row(row)
-    # records = load_records()
-    # if not records:
-    #     print("还没有记录")
-    #     return
-    # best = records[0]
-    # for parts in records:
-    #     if float(parts[1]) > float(best[1]):
-    #         best = parts
-    # print("最贵的一笔：")
-    # print_row(best)
 
 
 def print_row(parts):
@@ -121,24 +116,6 @@ def show_summary():
         total += row[1]
     conn.close()
     print(f"合计 {total:.2f} 元")
-    # if not records:
-    #     print("还没有记录")
-    #     return
-    # records = load_records()
-    # if not records:
-    #     print("还没有记录")
-    #     return
-    # summary = {}
-    # for parts in records:
-    #     category = parts[2]
-    #     cost = float(parts[1])
-    #     summary[category] = summary.get(category, 0) + cost
-    # total = 0
-    # ranked = sorted(summary.items(), key=lambda kv: kv[1], reverse=True)
-    # for category, money in ranked:
-    #     print(f"{category}  共 {money:.2f} 元")
-    #     total += money
-    # print(f"合计 {total:.2f} 元")
 
 
 def find_by_category():
@@ -146,23 +123,31 @@ def find_by_category():
     if cat == "":
         print("分类不能为空")
         return
-    records = load_records()
-    if not records:
-        print("还没有记录")
-        return
-    total = 0
-    count = 0
-    for parts in records:
-        if cat == parts[2]:
-            total += float(parts[1])
-            count += 1
-            print_row(parts)
-    if count == 0:
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("SELECT date, amount, category, note FROM records WHERE category = ?", (cat,))
+    rows = cur.fetchall()
+    conn.close()
+    if not rows:
         print(f"没有「{cat}」的记录")
         print("分类只有 吃饭 / 交通 / 购物")
-    else:
-        print()
-        print(f"{cat}  共 {count} 笔  {total:.2f} 元")
+        return
+    # records = load_records()
+    # if not records:
+    #     print("还没有记录")
+    #     return
+    total = 0
+    # count = 0
+    for parts in rows:
+        total += parts[1]
+        #         count += 1
+        print_row(parts)
+        # if count == 0:
+        #     print(f"没有「{cat}」的记录")
+        #     print("分类只有 吃饭 / 交通 / 购物")
+        # else:
+        #     print()
+    print(f"{cat}  共 {len(rows)} 笔  {total:.2f} 元")
 
 
 def find_by_month():
