@@ -43,26 +43,29 @@ def load_records():
 
 def find_by_daysummary():
     month = input("查哪个月（格式2026-11）：").strip()
-    records = load_records()
-    if not records:
-        print("还没有记录")
+    if month =="":
+        print("月份不能没空")
         return
-    summary = {}
-    count = {}
-    for parts in records:
-        if parts[0][:7] == month:
-            day = parts[0]
-            cost = float(parts[1])
-            summary[day] = summary.get(day, 0) + cost
-            count[day] = count.get(day, 0) + 1
-    if not summary:
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("""
+    SELECT date, SUM(amount), COUNT(*)
+    FROM records
+    WHERE date LIKE ?
+    GROUP BY date
+    ORDER BY date
+    """,(month + "-%",))
+    rows = cur.fetchall()
+    conn.close()
+    if not rows:
         print(f"没有「{month}」的记录")
         return
+
     total = 0
-    for day, money in sorted(summary.items()):
+    for day, money, n in rows:
         y, m, d = day.split("-")
+        print(f"{m}月{d}日  共 {n} 笔  {money:.2f} 元")
         total += money
-        print(f"{m}月{d}日  共 {count[day]} 笔  {money:.2f} 元")
     print(f"本月合计 {total:.2f} 元")
 
 def find_max():
@@ -132,21 +135,10 @@ def find_by_category():
         print(f"没有「{cat}」的记录")
         print("分类只有 吃饭 / 交通 / 购物")
         return
-    # records = load_records()
-    # if not records:
-    #     print("还没有记录")
-    #     return
     total = 0
-    # count = 0
     for parts in rows:
         total += parts[1]
-        #         count += 1
         print_row(parts)
-        # if count == 0:
-        #     print(f"没有「{cat}」的记录")
-        #     print("分类只有 吃饭 / 交通 / 购物")
-        # else:
-        #     print()
     print(f"{cat}  共 {len(rows)} 笔  {total:.2f} 元")
 
 
@@ -155,51 +147,76 @@ def find_by_month():
     if month == "":
         print("月份不能为空")
         return
-    records = load_records()
-    if not records:
-        print("还没有记录")
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("SELECT date, amount, category, note FROM records WHERE date LIKE ?",(month +"-%",))
+    rows = cur.fetchall()
+    conn.close()
+    if not rows:
+        print(f"没有「{month}」的记录")
         return
     total = 0
-    count = 0
-    for parts in records:
-        if parts[0][:7] == month:
-            total += float(parts[1])
-            count += 1
+    for parts in rows:
+            total += parts[1]
             print_row(parts)
-    if count == 0:
-        print(f"没有「{month}」的记录")
-    else:
-        print()
-        print(f"{month}  共 {count} 笔  {total:.2f} 元")
+    print(f"{month}  共 {len(rows)} 笔  {total:.2f} 元")
 
 
 def delete_record():
-    records = load_records()
-    if not records:
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("SELECT id, date, amount, category, note FROM records ORDER BY id")
+    rows = cur.fetchall()
+    if not rows:
         print("还没有记录")
         return
-    for i, parts in enumerate(records, start=1):
+    for i, row in enumerate(rows, start=1):
         print(f"{i}.", end=" ")
-        print_row(parts)
+        print_row(row[1:])
     text = input("要删第几条：").strip()
-    if text == "":
+    if text =="":
         print("编号不能为空")
         return
     if not text.isdigit():
         print("请输入数字")
         return
     n = int(text)
-    if n < 1 or n > len(records):
+    if n < 1 or n >len(rows):
         print(f"没有第「{n}」条")
         return
-    target = records[n - 1]
+    target = rows[n-1]
     print("要删除的是：")
-    print_row(target)
-    del records[n - 1]
-    with open("records.txt", "w", encoding="utf-8") as f:
-        for parts in records:
-            f.write(",".join(parts) + "\n")
+    print_row(target[1:])
+    cur.execute("DELETE FROM records WHERE id = ?", (target[0],))
+    conn.commit()
+    conn.close()
     print("已删除")
+    # records = load_records()
+    # if not records:
+    #     print("还没有记录")
+    #     return
+    # for i, parts in enumerate(records, start=1):
+    #     print(f"{i}.", end=" ")
+    #     print_row(parts)
+    # text = input("要删第几条：").strip()
+    # if text == "":
+    #     print("编号不能为空")
+    #     return
+    # if not text.isdigit():
+    #     print("请输入数字")
+    #     return
+    # n = int(text)
+    # if n < 1 or n > len(records):
+    #     print(f"没有第「{n}」条")
+    #     return
+    # target = records[n - 1]
+    # print("要删除的是：")
+    # print_row(target)
+    # del records[n - 1]
+    # with open("records.txt", "w", encoding="utf-8") as f:
+    #     for parts in records:
+    #         f.write(",".join(parts) + "\n")
+    # print("已删除")
 
 while True:
     print()
