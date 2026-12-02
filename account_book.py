@@ -1,4 +1,3 @@
-import os
 import datetime
 import sqlite3
 
@@ -27,24 +26,11 @@ def add_record():
     print("已记录")
 
 
-def load_records():
-    if not os.path.exists("records.txt"):
-        return []
-    records = []
-    with open("records.txt", "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line == "":
-                continue
-            parts = line.split(",", 3)
-            records.append(parts)
-    return records
-
 
 def find_by_daysummary():
     month = input("查哪个月（格式2026-11）：").strip()
     if month =="":
-        print("月份不能没空")
+        print("月份不能为空")
         return
     conn = sqlite3.connect("records.db")
     cur = conn.cursor()
@@ -191,32 +177,6 @@ def delete_record():
     conn.commit()
     conn.close()
     print("已删除")
-    # records = load_records()
-    # if not records:
-    #     print("还没有记录")
-    #     return
-    # for i, parts in enumerate(records, start=1):
-    #     print(f"{i}.", end=" ")
-    #     print_row(parts)
-    # text = input("要删第几条：").strip()
-    # if text == "":
-    #     print("编号不能为空")
-    #     return
-    # if not text.isdigit():
-    #     print("请输入数字")
-    #     return
-    # n = int(text)
-    # if n < 1 or n > len(records):
-    #     print(f"没有第「{n}」条")
-    #     return
-    # target = records[n - 1]
-    # print("要删除的是：")
-    # print_row(target)
-    # del records[n - 1]
-    # with open("records.txt", "w", encoding="utf-8") as f:
-    #     for parts in records:
-    #         f.write(",".join(parts) + "\n")
-    # print("已删除")
 
 while True:
     print()
