@@ -6,10 +6,10 @@ def add_record():
     date_str = datetime.date.today().strftime("%Y-%m-%d")
     while True:
         try:
-            cost = float(input("请输入花费的金额(只输入数字，比如23.5)："))
+            cost = float(input("请输入金额："))
             break
         except ValueError:
-            print("金额要输数字，比如23.5")
+            print("金额要输数字(比如23.5): ")
     while True:
         category = input("分类（吃饭/交通/购物）：").strip()
         if category in ("吃饭", "交通", "购物"):
