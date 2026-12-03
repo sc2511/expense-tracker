@@ -35,11 +35,31 @@ def get_records(month: str =""):
         })
     return records
 
+@app.get("/summary")
+def show_summary():
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("SELECT category, SUM(amount) AS total FROM records GROUP BY category ORDER BY total DESC")
+    rows = cur.fetchall()
+    conn.close()
+    summary = []
+    total = 0
+    for row in rows:
+        summary.append({
+            "category": row[0],
+            "total": row[1]
+        })
+        total +=row[1]
+    return {
+            "items": summary,
+            "total": round(total, 2)
+        }
+
 class RecordIn(BaseModel):
     amount: float
     category: str
     note:str
-@app.post("/record")
+@app.post("/records")
 def add_record(record: RecordIn):
     date_str = datetime.datetime.today().strftime("%Y-%m-%d")
     conn = sqlite3.connect("records.db")
