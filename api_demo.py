@@ -1,26 +1,38 @@
 import sqlite3
 import datetime
+from pathlib import Path
 
-from fastapi import FastAPI
 from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI()
+STATIC_DIR = Path(__file__).parent / "static" / "swagger"
+
+app = FastAPI(docs_url=None)
+
+app.mount("/swagger-static", StaticFiles(directory=STATIC_DIR), name="swagger-static")
 
 
-@app.get("/")
-def hello():
-    return {"msg": "记账本接口跑起来了"}
+@app.get("/docs", include_in_schema=False)
+def custom_docs():
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title="记账本接口",
+        swagger_js_url="/swagger-static/swagger-ui-bundle.js",
+        swagger_css_url="/swagger-static/swagger-ui.css",
+    )
 
 
 @app.get("/records")
 def get_records(month: str =""):
     conn = sqlite3.connect("records.db")
     cur = conn.cursor()
-    cur.execute("SELECT date, amount, category, note FROM records ORDER BY id")
+    cur.execute("SELECT id, date, amount, category, note FROM records ORDER BY id")
     if month == "":
-        cur.execute("SELECT date, amount, category, note FROM records ORDER BY id")
+        cur.execute("SELECT id, date, amount, category, note FROM records ORDER BY id")
     else:
-        cur.execute("SELECT date, amount, category, note FROM records WHERE date LIKE ? ORDER BY id",
+        cur.execute("SELECT id, date, amount, category, note FROM records WHERE date LIKE ? ORDER BY id",
                     (month + "-%",)
                     )
     rows = cur.fetchall()
@@ -28,10 +40,11 @@ def get_records(month: str =""):
     records = []
     for row in rows:
         records.append({
-            "date": row[0],
-            "amount": row[1],
-            "category": row[2],
-            "note": row[3],
+            "id": row[0],
+            "date": row[1],
+            "amount": row[2],
+            "category": row[3],
+            "note": row[4],
         })
     return records
 
@@ -70,3 +83,16 @@ def add_record(record: RecordIn):
     conn.commit()
     conn.close()
     return {"msg": "已记录"}
+
+@app.delete("/records/{record_id}")
+def delete_record(record_id: int):
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("DELETE FROM records WHERE id = ?",
+                (record_id,)
+                )
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="没有这条记录")
+    conn.commit()
+    conn.close()
+    return {"msg": "已删除", "id": record_id}
