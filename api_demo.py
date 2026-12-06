@@ -96,3 +96,27 @@ def delete_record(record_id: int):
     conn.commit()
     conn.close()
     return {"msg": "已删除", "id": record_id}
+
+@app.get("/daysummary")
+def get_daysummary(month: str):
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("""
+    SELECT date, SUM(amount), COUNT(*)
+    FROM records
+    WHERE date LIKE ?
+    GROUP BY date
+    ORDER BY date
+    """,(month + "-%",))
+    rows = cur.fetchall()
+    conn.close()
+    days = []
+    total = 0
+    for day, money, n in rows:
+        days.append({
+            "date":day,
+            "count":n,
+            "total":money
+        })
+        total += money
+    return {"days": days, "total": round(total,2)}
