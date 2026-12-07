@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <style>
+        body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+        .row  { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid #ddd; }
+
+    </style>
+
+</head>
+<body>
+  <h1>记账本</h1>
+  <p id="summary">合计：加载中...</p>
+  <div id="list"></div>
+
+ <script>
+     const list = document.getElementById("list");
+     const summary = document.getElementById("summary");
+
+     async function loadSummary(){
+         const resp = await fetch("/summary");
+         const data = await resp.json();
+         summary.textContent = "合计 " + data.total.toFixed(2) + " 元";
+     }
+
+     async function load(){
+         list.innerHTML = "";
+         const resp = await fetch("/records");
+         const data = await resp.json();
+
+         for (const r of data) {
+             const div = document.createElement("div");
+             div.className = "row";
+
+             const text = document.createElement("span");
+             text.textContent = `${r.date} ${r.amount.toFixed(2)} 元 ${r.category} ${r.note}`;
+
+             const btn = document.createElement("button");
+             btn.textContent = "删除";
+             btn.onclick = async () => {
+                 await fetch("/records/" + r.id, { method:"DELETE" });
+                 load();
+             };
+             div.appendChild(text);
+             div.appendChild(btn);
+             list.appendChild(div);
+         }
+         loadSummary();
+     }
+     load();
+ </script>
+</body>
+</html>

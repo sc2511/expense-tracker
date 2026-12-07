@@ -11,8 +11,14 @@ STATIC_DIR = Path(__file__).parent / "static" / "swagger"
 
 app = FastAPI(docs_url=None)
 
+from fastapi.responses import FileResponse
+
 app.mount("/swagger-static", StaticFiles(directory=STATIC_DIR), name="swagger-static")
 
+
+@app.get("/",include_in_schema=False)
+def index():
+    return FileResponse("index.html")
 
 @app.get("/docs", include_in_schema=False)
 def custom_docs():
@@ -25,16 +31,22 @@ def custom_docs():
 
 
 @app.get("/records")
-def get_records(month: str =""):
+def get_records(month: str ="", category: str =""):
+    sql = "SELECT id, date, amount, category, note FROM records"
+    conds = []
+    params = []
+    if month:
+        conds.append("date LIKE ?")
+        params.append(month + "-%")
+    if category:
+        conds.append("category = ?")
+        params.append(category)
+    if params:
+        sql += " WHERE " + " AND ".join(conds)
+    sql += " ORDER BY date DESC, id DESC"
     conn = sqlite3.connect("records.db")
     cur = conn.cursor()
-    cur.execute("SELECT id, date, amount, category, note FROM records ORDER BY id")
-    if month == "":
-        cur.execute("SELECT id, date, amount, category, note FROM records ORDER BY id")
-    else:
-        cur.execute("SELECT id, date, amount, category, note FROM records WHERE date LIKE ? ORDER BY id",
-                    (month + "-%",)
-                    )
+    cur.execute(sql, params)
     rows = cur.fetchall()
     conn.close()
     records = []
@@ -44,7 +56,7 @@ def get_records(month: str =""):
             "date": row[1],
             "amount": row[2],
             "category": row[3],
-            "note": row[4],
+            "note": row[4]
         })
     return records
 
@@ -92,6 +104,7 @@ def delete_record(record_id: int):
                 (record_id,)
                 )
     if cur.rowcount == 0:
+        conn.close()
         raise HTTPException(status_code=404, detail="没有这条记录")
     conn.commit()
     conn.close()
@@ -120,3 +133,25 @@ def get_daysummary(month: str):
         })
         total += money
     return {"days": days, "total": round(total,2)}
+
+@app.get("/records/top")
+def get_top():
+    conn = sqlite3.connect("records.db")
+    cur = conn.cursor()
+    cur.execute("""
+    SELECT id, date, amount, category, note
+    FROM records
+    ORDER BY amount DESC
+    LIMIT 1
+    """)
+    row = cur.fetchone()
+    conn.close()
+    if row is None:
+        return {"msg": "还没有记录"}
+    return {
+        "id": row[0],
+        "date": row[1],
+        "amount": row[2],
+        "category": row[3],
+        "note": row[4],
+    }
