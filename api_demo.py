@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import datetime
 from pathlib import Path
@@ -8,6 +9,27 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).parent / "static" / "swagger"
+
+DB_PATH = os.environ.get("DB_PATH", "records.db")
+
+
+def get_conn():
+    return sqlite3.connect(DB_PATH)
+
+
+def init_db():
+    conn = get_conn()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            note TEXT
+        )
+    """)
+    conn.commit()
+    conn.close()
 
 app = FastAPI(docs_url=None)
 
@@ -44,7 +66,7 @@ def get_records(month: str ="", category: str =""):
     if params:
         sql += " WHERE " + " AND ".join(conds)
     sql += " ORDER BY date DESC, id DESC"
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute(sql, params)
     rows = cur.fetchall()
@@ -62,7 +84,7 @@ def get_records(month: str ="", category: str =""):
 
 @app.get("/summary")
 def show_summary():
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute("SELECT category, SUM(amount) AS total FROM records GROUP BY category ORDER BY total DESC")
     rows = cur.fetchall()
@@ -87,18 +109,19 @@ class RecordIn(BaseModel):
 @app.post("/records")
 def add_record(record: RecordIn):
     date_str = datetime.datetime.today().strftime("%Y-%m-%d")
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur =conn.cursor()
     cur.execute("INSERT INTO records (date, amount, category, note) VALUES (?, ?, ?, ?)",
                 (date_str, record.amount, record.category, record.note,)
                 )
+    new_id = cur.lastrowid
     conn.commit()
     conn.close()
-    return {"msg": "已记录"}
+    return {"id": new_id, "msg": "已记录", "date": date_str}
 
 @app.delete("/records/{record_id}")
 def delete_record(record_id: int):
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute("DELETE FROM records WHERE id = ?",
                 (record_id,)
@@ -112,7 +135,7 @@ def delete_record(record_id: int):
 
 @app.get("/daysummary")
 def get_daysummary(month: str):
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute("""
     SELECT date, SUM(amount), COUNT(*)
@@ -136,7 +159,7 @@ def get_daysummary(month: str):
 
 @app.get("/records/top")
 def get_top():
-    conn = sqlite3.connect("records.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute("""
     SELECT id, date, amount, category, note
