@@ -20,7 +20,7 @@
      async function loadSummary(){
          const resp = await fetch("/summary");
          const data = await resp.json();
-         summary.textContent = "合计 " + data.total.toFixed(2) + " 元";
+         summary.textContent = "合计 " + data.total + " 元";
      }
 
      async function load(){
@@ -33,7 +33,7 @@
              div.className = "row";
 
              const text = document.createElement("span");
-             text.textContent = `${r.date} ${r.amount.toFixed(2)} 元 ${r.category} ${r.note}`;
+             text.textContent = `${r.date} ${r.amount} 元 ${r.category} ${r.note}`;
 
              const btn = document.createElement("button");
              btn.textContent = "删除";

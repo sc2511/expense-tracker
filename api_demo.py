@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import datetime
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -23,13 +24,23 @@ def init_db():
         CREATE TABLE IF NOT EXISTS records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             date TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount_cents INTEGER NOT NULL,
             category TEXT NOT NULL,
             note TEXT
         )
     """)
     conn.commit()
     conn.close()
+
+
+def to_cents(amount) -> int:
+    """元 → 分。必须经 str 再进 Decimal，否则 float 的二进制误差会带进来。"""
+    return int((Decimal(str(amount)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def cents_to_yuan(cents: int) -> str:
+    """分 → 元字符串，永远两位小数。"""
+    return f"{cents // 100}.{cents % 100:02d}"
 
 app = FastAPI(docs_url=None)
 
@@ -54,7 +65,7 @@ def custom_docs():
 
 @app.get("/records")
 def get_records(month: str ="", category: str =""):
-    sql = "SELECT id, date, amount, category, note FROM records"
+    sql = "SELECT id, date, amount_cents, category, note FROM records"
     conds = []
     params = []
     if month:
@@ -76,7 +87,7 @@ def get_records(month: str ="", category: str =""):
         records.append({
             "id": row[0],
             "date": row[1],
-            "amount": row[2],
+            "amount": cents_to_yuan(row[2]),
             "category": row[3],
             "note": row[4]
         })
@@ -86,20 +97,20 @@ def get_records(month: str ="", category: str =""):
 def show_summary():
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute("SELECT category, SUM(amount) AS total FROM records GROUP BY category ORDER BY total DESC")
+    cur.execute("SELECT category, SUM(amount_cents) AS total FROM records GROUP BY category ORDER BY total DESC")
     rows = cur.fetchall()
     conn.close()
     summary = []
-    total = 0
+    total_cents = 0
     for row in rows:
         summary.append({
             "category": row[0],
-            "total": row[1]
+            "total": cents_to_yuan(row[1])
         })
-        total +=row[1]
+        total_cents += row[1]
     return {
             "items": summary,
-            "total": round(total, 2)
+            "total": cents_to_yuan(total_cents)
         }
 
 class RecordIn(BaseModel):
@@ -111,8 +122,8 @@ def add_record(record: RecordIn):
     date_str = datetime.datetime.today().strftime("%Y-%m-%d")
     conn = get_conn()
     cur =conn.cursor()
-    cur.execute("INSERT INTO records (date, amount, category, note) VALUES (?, ?, ?, ?)",
-                (date_str, record.amount, record.category, record.note,)
+    cur.execute("INSERT INTO records (date, amount_cents, category, note) VALUES (?, ?, ?, ?)",
+                (date_str, to_cents(record.amount), record.category, record.note,)
                 )
     new_id = cur.lastrowid
     conn.commit()
@@ -138,7 +149,7 @@ def get_daysummary(month: str):
     conn = get_conn()
     cur = conn.cursor()
     cur.execute("""
-    SELECT date, SUM(amount), COUNT(*)
+    SELECT date, SUM(amount_cents), COUNT(*)
     FROM records
     WHERE date LIKE ?
     GROUP BY date
@@ -147,24 +158,24 @@ def get_daysummary(month: str):
     rows = cur.fetchall()
     conn.close()
     days = []
-    total = 0
+    total_cents = 0
     for day, money, n in rows:
         days.append({
             "date":day,
             "count":n,
-            "total":money
+            "total":cents_to_yuan(money)
         })
-        total += money
-    return {"days": days, "total": round(total,2)}
+        total_cents += money
+    return {"days": days, "total": cents_to_yuan(total_cents)}
 
 @app.get("/records/top")
 def get_top():
     conn = get_conn()
     cur = conn.cursor()
     cur.execute("""
-    SELECT id, date, amount, category, note
+    SELECT id, date, amount_cents, category, note
     FROM records
-    ORDER BY amount DESC
+    ORDER BY amount_cents DESC
     LIMIT 1
     """)
     row = cur.fetchone()
@@ -174,7 +185,7 @@ def get_top():
     return {
         "id": row[0],
         "date": row[1],
-        "amount": row[2],
+        "amount": cents_to_yuan(row[2]),
         "category": row[3],
         "note": row[4],
     }

@@ -25,6 +25,7 @@ Thumbs.db
 records.txt
 records_backup.txt
 records.db
+records.db.bak
 
 # 第三方前端资源（可重新下载，不进版本库）
 static/swagger/

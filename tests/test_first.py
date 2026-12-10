@@ -34,4 +34,4 @@ def test_summary_total_matches_sum(client):
     client.post("/records", json={"amount": 0.1, "category": "吃饭", "note": "a"})
     client.post("/records", json={"amount": 0.2, "category": "吃饭", "note": "b"})
     r = client.get("/summary")
-    assert r.json()["total"] == 0.3
+    assert r.json()["total"] == "0.30"
